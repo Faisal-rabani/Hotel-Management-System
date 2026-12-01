@@ -46,6 +46,21 @@ app.use(morgan('dev'));
 
 app.use('/uploads', express.static('uploads'));
 
+app.use(async (req: Request, res: Response, next: NextFunction) => {
+  if (req.path === '/' || req.path === '/favicon.ico') {
+    return next();
+  }
+  try {
+    await connectDB();
+    next();
+  } catch (error) {
+    res.status(503).json({
+      success: false,
+      message: `Database connection failed: ${(error as Error).message}`,
+    });
+  }
+});
+
 app.use('/', indexRouter);
 
 app.use('*', (req: Request, res: Response) => {
@@ -64,7 +79,7 @@ app.use((err: AppError, req: Request, res: Response, next: NextFunction) => {
   });
 });
 
-connectDB()
+connectDB().catch((err) => console.error('Initial MongoDB connection error:', err));
 
 export default app;
 
