@@ -49,9 +49,10 @@ function CheckOutPage() {
 
   const openCheckOutModal = (stay) => {
     const waterTotal = Number(stay.waterBottleCharges || 0);
+    const teaTotal = Number(stay.teaCharges || 0);
     const roomTotal = Number(stay.roomCharges || 0);
     const paid = Number(stay.invoice?.paidAmount || 0);
-    const outstanding = Math.max(0, roomTotal + waterTotal - paid);
+    const outstanding = Math.max(0, roomTotal + waterTotal + teaTotal - paid);
 
     setSelectedStay(stay);
     setActualCheckOutDate(toDateTimeLocalValue(new Date()));
@@ -98,7 +99,8 @@ function CheckOutPage() {
   };
 
   const modalWaterCharges = Number(selectedStay?.waterBottleCharges || 0);
-  const modalTotalPayable = Number(roomCharges || 0) + modalWaterCharges;
+  const modalTeaCharges = Number(selectedStay?.teaCharges || 0);
+  const modalTotalPayable = Number(roomCharges || 0) + modalWaterCharges + modalTeaCharges;
   const modalPaidSoFar = Number(selectedStay?.invoice?.paidAmount || 0);
   const modalBalanceBeforeFinal = Math.max(0, modalTotalPayable - modalPaidSoFar);
   const modalBalanceAfterFinal = Math.max(0, modalBalanceBeforeFinal - Number(finalPayAmount || 0));
@@ -129,7 +131,8 @@ function CheckOutPage() {
                   <th>Guest</th>
                   <th>Check-in</th>
                   <th>Room Charges</th>
-                  <th>Water Bottles</th>
+                  <th>Water</th>
+                  <th>Tea</th>
                   <th>Total Bill</th>
                   <th>Paid</th>
                   <th>Outstanding</th>
@@ -159,6 +162,7 @@ function CheckOutPage() {
                         <td>{formatDisplayDateTime(stay.checkInDate)}</td>
                         <td>{formatINR(stay.roomCharges)}</td>
                         <td>{formatINR(stay.waterBottleCharges)}</td>
+                        <td>{formatINR(stay.teaCharges || 0)}</td>
                         <td className="fw-semibold">{formatINR(total)}</td>
                         <td className="text-success fw-semibold">{formatINR(paid)}</td>
                         <td className={balance > 0 ? 'text-danger fw-bold' : 'text-success fw-bold'}>
@@ -221,8 +225,12 @@ function CheckOutPage() {
                       />
                     </div>
                     <div className="d-flex justify-content-between mb-1">
-                      <span>Water Bottle Charges ({selectedStay.waterSupplies?.length || 0} orders):</span>
+                      <span>Water Bottle Charges:</span>
                       <strong>{formatINR(modalWaterCharges)}</strong>
+                    </div>
+                    <div className="d-flex justify-content-between mb-1">
+                      <span>Tea Charges:</span>
+                      <strong>{formatINR(modalTeaCharges)}</strong>
                     </div>
                     <div className="d-flex justify-content-between mb-1 border-top pt-1">
                       <span>Total Payable:</span>

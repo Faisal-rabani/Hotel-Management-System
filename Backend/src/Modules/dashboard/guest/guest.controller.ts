@@ -9,7 +9,8 @@ export const getAllGuests = async (req: Request, res: Response): Promise<void> =
   try {
     const guests = await Guest.find()
       .populate('assignedRoomId', 'roomId roomNumber roomType status')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
 
     res.status(200).json({
       success: true,

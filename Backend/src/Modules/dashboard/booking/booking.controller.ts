@@ -17,8 +17,6 @@ const parseDateTime = (value: string | Date, label: string): Date => {
 
 export const getAllBookings = async (req: Request, res: Response): Promise<void> => {
   try {
-    await backfillMissingBookingNumbers();
-
     const { status } = req.query;
     const filter: Record<string, unknown> = {};
     if (status) filter.status = status;
@@ -26,7 +24,8 @@ export const getAllBookings = async (req: Request, res: Response): Promise<void>
     const bookings = await Booking.find(filter)
       .populate('guestId', 'guestId fullName phone address numberOfGuests remarks')
       .populate('roomId', 'roomId roomNumber roomType roomCharges status')
-      .sort({ checkInDate: -1, createdAt: -1 });
+      .sort({ checkInDate: -1, createdAt: -1 })
+      .lean();
 
     res.status(200).json({
       success: true,
@@ -43,29 +42,52 @@ export const getAllBookings = async (req: Request, res: Response): Promise<void>
 
 export const getActiveStays = async (req: Request, res: Response): Promise<void> => {
   try {
-    await backfillMissingBookingNumbers();
-
     const stays = await Booking.find({ status: 'CheckedIn' })
       .populate('guestId', 'guestId fullName phone address numberOfGuests remarks')
       .populate('roomId', 'roomId roomNumber roomType roomCharges status')
-      .sort({ checkInDate: -1 });
+      .sort({ checkInDate: -1 })
+      .lean();
 
-    const enriched = await Promise.all(
-      stays.map(async (stay) => {
-        const [invoice, payments, waterSupplies] = await Promise.all([
-          Invoice.findOne({ bookingId: stay._id }),
-          Payment.find({ bookingId: stay._id }).sort({ paymentDate: -1, createdAt: -1 }),
-          WaterBottleSupply.find({ bookingId: stay._id }).sort({ suppliedAt: -1, createdAt: -1 }),
-        ]);
+    if (stays.length === 0) {
+      res.status(200).json({ success: true, count: 0, data: { stays: [] } });
+      return;
+    }
 
-        return {
-          ...stay.toObject(),
-          invoice,
-          payments,
-          waterSupplies,
-        };
-      })
-    );
+    const stayIds = stays.map((s) => s._id);
+    const [invoices, payments, waterSupplies] = await Promise.all([
+      Invoice.find({ bookingId: { $in: stayIds } }).lean(),
+      Payment.find({ bookingId: { $in: stayIds } }).sort({ paymentDate: -1, createdAt: -1 }).lean(),
+      WaterBottleSupply.find({ bookingId: { $in: stayIds } }).sort({ suppliedAt: -1, createdAt: -1 }).lean(),
+    ]);
+
+    const invoiceByStay = new Map<string, (typeof invoices)[0]>();
+    for (const inv of invoices) invoiceByStay.set(String(inv.bookingId), inv);
+
+    const paymentsByStay = new Map<string, typeof payments>();
+    for (const p of payments) {
+      const k = String(p.bookingId);
+      const list = paymentsByStay.get(k) || [];
+      list.push(p);
+      paymentsByStay.set(k, list);
+    }
+
+    const suppliesByStay = new Map<string, typeof waterSupplies>();
+    for (const w of waterSupplies) {
+      const k = String(w.bookingId);
+      const list = suppliesByStay.get(k) || [];
+      list.push(w);
+      suppliesByStay.set(k, list);
+    }
+
+    const enriched = stays.map((stay) => {
+      const id = String(stay._id);
+      return {
+        ...stay,
+        invoice: invoiceByStay.get(id) || null,
+        payments: paymentsByStay.get(id) || [],
+        waterSupplies: suppliesByStay.get(id) || [],
+      };
+    });
 
     res.status(200).json({
       success: true,
@@ -418,6 +440,7 @@ export const completeCheckOut = async (req: Request<{ id: string }>, res: Respon
         summary: {
           roomCharges: billing?.roomCharges || 0,
           waterBottleCharges: billing?.waterBottleCharges || 0,
+          teaCharges: billing?.teaCharges || 0,
           totalAmount: billing?.totalAmount || 0,
           paidAmount: billing?.paidAmount || 0,
           outstandingBalance: billing?.outstandingBalance || 0,

@@ -16,12 +16,13 @@ export const connectDB = async (): Promise<typeof mongoose> => {
   if (!connectionPromise) {
     connectionPromise = mongoose
       .connect(uri, {
-        serverSelectionTimeoutMS: 8000,
-        socketTimeoutMS: 20000,
+        maxPoolSize: 10,
+        minPoolSize: 1,
+        serverSelectionTimeoutMS: 5000,
+        socketTimeoutMS: 15000,
       })
       .then((conn) => {
         cachedConnection = conn;
-        console.log('MongoDB connected successfully');
         return conn;
       })
       .catch((error) => {

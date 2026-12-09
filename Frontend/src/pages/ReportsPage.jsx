@@ -56,6 +56,11 @@ function ReportsPage() {
         data: monthlyTrend.map((m) => m.waterSales),
         backgroundColor: '#71717a',
       },
+      {
+        label: 'Tea Sales (₹)',
+        data: monthlyTrend.map((m) => m.teaSales || 0),
+        backgroundColor: '#d97706',
+      },
     ],
   };
 

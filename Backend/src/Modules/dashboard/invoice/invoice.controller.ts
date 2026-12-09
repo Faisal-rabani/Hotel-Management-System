@@ -17,7 +17,8 @@ export const getAllInvoices = async (req: Request, res: Response): Promise<void>
       .populate('guestId', 'guestId fullName phone address')
       .populate('roomId', 'roomId roomNumber roomType')
       .populate('employeeId', 'fullName role')
-      .sort({ issuedAt: -1, createdAt: -1 });
+      .sort({ issuedAt: -1, createdAt: -1 })
+      .lean();
 
     res.status(200).json({
       success: true,

@@ -21,7 +21,8 @@ export const getAllPayments = async (req: Request, res: Response): Promise<void>
       .populate('bookingId', 'bookingNumber status roomCharges waterBottleCharges totalPrice')
       .populate('roomId', 'roomId roomNumber roomType')
       .populate('recordedBy', 'fullName role')
-      .sort({ paymentDate: -1, createdAt: -1 });
+      .sort({ paymentDate: -1, createdAt: -1 })
+      .lean();
 
     res.status(200).json({
       success: true,

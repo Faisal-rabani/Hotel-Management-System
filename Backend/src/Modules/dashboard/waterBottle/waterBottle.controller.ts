@@ -1,21 +1,31 @@
 import { Request, Response } from 'express';
-import { WaterBottleSupply } from '../../../DB/Models/waterBottle.model.js';
+import { ExtraServiceType, WaterBottleSupply } from '../../../DB/Models/waterBottle.model.js';
 import { Booking } from '../../../DB/Models/booking.model.js';
 import { syncStayAndInvoiceBilling } from '../../../utils/billing.js';
 
+const ALLOWED_TYPES: ExtraServiceType[] = ['Water Bottle', 'Tea'];
+
 export const getAllWaterBottleSupplies = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { bookingId, roomId } = req.query;
+    const { bookingId, roomId, serviceType } = req.query;
     const filter: Record<string, unknown> = {};
     if (bookingId) filter.bookingId = bookingId;
     if (roomId) filter.roomId = roomId;
+    if (serviceType && ALLOWED_TYPES.includes(serviceType as ExtraServiceType)) {
+      if (serviceType === 'Water Bottle') {
+        filter.$or = [{ serviceType: 'Water Bottle' }, { serviceType: { $exists: false } }];
+      } else {
+        filter.serviceType = serviceType;
+      }
+    }
 
     const supplies = await WaterBottleSupply.find(filter)
       .populate('bookingId', 'bookingNumber status checkInDate checkOutDate')
       .populate('guestId', 'guestId fullName phone')
       .populate('roomId', 'roomId roomNumber roomType')
       .populate('recordedBy', 'fullName role')
-      .sort({ suppliedAt: -1, createdAt: -1 });
+      .sort({ suppliedAt: -1, createdAt: -1 })
+      .lean();
 
     res.status(200).json({
       success: true,
@@ -32,8 +42,9 @@ export const getAllWaterBottleSupplies = async (req: Request, res: Response): Pr
 
 export const createWaterBottleSupply = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { bookingId, roomId, quantity, unitPrice, suppliedAt, remarks } = req.body;
+    const { bookingId, roomId, serviceType, quantity, unitPrice, suppliedAt, remarks } = req.body;
 
+    const resolvedType: ExtraServiceType = serviceType === 'Tea' ? 'Tea' : 'Water Bottle';
     const qty = Number(quantity);
     const price = Number(unitPrice);
 
@@ -47,9 +58,9 @@ export const createWaterBottleSupply = async (req: Request, res: Response): Prom
       return;
     }
 
-    let stay = bookingId ? await Booking.findById(bookingId) : null;
+    let stay = bookingId ? await Booking.findById(bookingId).lean() : null;
     if (!stay && roomId) {
-      stay = await Booking.findOne({ roomId, status: 'CheckedIn' }).sort({ createdAt: -1 });
+      stay = await Booking.findOne({ roomId, status: 'CheckedIn' }).sort({ createdAt: -1 }).lean();
     }
 
     if (!stay) {
@@ -60,7 +71,7 @@ export const createWaterBottleSupply = async (req: Request, res: Response): Prom
     if (stay.status !== 'CheckedIn') {
       res.status(400).json({
         success: false,
-        message: 'Water bottle supplies can only be added to an active (Checked-In) stay',
+        message: `${resolvedType} supplies can only be added to an active (Checked-In) stay`,
       });
       return;
     }
@@ -69,6 +80,7 @@ export const createWaterBottleSupply = async (req: Request, res: Response): Prom
     const recordedBy = res.locals.user?._id;
 
     const supply = await WaterBottleSupply.create({
+      serviceType: resolvedType,
       bookingId: stay._id,
       guestId: stay.guestId,
       roomId: stay.roomId,
@@ -80,17 +92,19 @@ export const createWaterBottleSupply = async (req: Request, res: Response): Prom
       recordedBy,
     });
 
-    const billing = await syncStayAndInvoiceBilling(stay._id.toString(), { employeeId: recordedBy });
-
-    const populated = await WaterBottleSupply.findById(supply._id)
-      .populate('bookingId', 'bookingNumber status')
-      .populate('guestId', 'guestId fullName phone')
-      .populate('roomId', 'roomId roomNumber roomType')
-      .populate('recordedBy', 'fullName role');
+    const [billing, populated] = await Promise.all([
+      syncStayAndInvoiceBilling(stay._id.toString(), { employeeId: recordedBy }),
+      WaterBottleSupply.findById(supply._id)
+        .populate('bookingId', 'bookingNumber status')
+        .populate('guestId', 'guestId fullName phone')
+        .populate('roomId', 'roomId roomNumber roomType')
+        .populate('recordedBy', 'fullName role')
+        .lean(),
+    ]);
 
     res.status(201).json({
       success: true,
-      message: 'Water bottle supply recorded successfully',
+      message: `${resolvedType} order recorded successfully`,
       data: {
         supply: populated,
         billing,
@@ -108,11 +122,11 @@ export const deleteWaterBottleSupply = async (req: Request<{ id: string }>, res:
   try {
     const supply = await WaterBottleSupply.findById(req.params.id);
     if (!supply) {
-      res.status(404).json({ success: false, message: 'Water bottle supply record not found' });
+      res.status(404).json({ success: false, message: 'Supply record not found' });
       return;
     }
 
-    const stay = await Booking.findById(supply.bookingId);
+    const stay = await Booking.findById(supply.bookingId).select('status').lean();
     if (stay && stay.status === 'CheckedOut') {
       res.status(400).json({
         success: false,
@@ -126,7 +140,7 @@ export const deleteWaterBottleSupply = async (req: Request<{ id: string }>, res:
 
     res.status(200).json({
       success: true,
-      message: 'Water bottle supply record deleted',
+      message: 'Supply record deleted',
     });
   } catch (error) {
     res.status(500).json({

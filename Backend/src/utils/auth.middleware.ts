@@ -42,10 +42,10 @@ export const protect = async (
       })
       return;
     };
-    let currentUser: IEmployee | null;
+    let currentUser: Record<string, any> | null;
     const secret = process.env.JWT_SECRET || process.env.SECRET || 'hotel-control-panel-secret';
     const { EmployeeId } = jwt.verify(token, secret) as { EmployeeId?: string; iat: number };
-    if (EmployeeId) currentUser = await Employee.findById(EmployeeId).select('-password');
+    if (EmployeeId) currentUser = await Employee.findById(EmployeeId).select('-password').lean();
     else currentUser = null;
 
     if (!currentUser) {

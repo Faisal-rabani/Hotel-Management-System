@@ -16,6 +16,7 @@ export interface IBooking extends Document {
   unitRate: number;
   roomCharges: number;
   waterBottleCharges: number;
+  teaCharges: number;
   totalPrice: number;
   numberOfGuests: number;
   paymentStatus: PaymentStatus;
@@ -115,6 +116,11 @@ const bookingSchema = new Schema<IBooking>(
       default: 0,
       min: 0,
     },
+    teaCharges: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     totalPrice: {
       type: Number,
       required: [true, 'Total price is required'],
@@ -162,7 +168,7 @@ bookingSchema.pre('validate', async function (next) {
     }
 
     if ((this.roomCharges === undefined || this.roomCharges === 0) && this.totalPrice > 0) {
-      this.roomCharges = Math.max(0, this.totalPrice - (this.waterBottleCharges || 0));
+      this.roomCharges = Math.max(0, this.totalPrice - (this.waterBottleCharges || 0) - (this.teaCharges || 0));
     }
 
     next();
@@ -170,6 +176,10 @@ bookingSchema.pre('validate', async function (next) {
     next(error as Error);
   }
 });
+
+bookingSchema.index({ status: 1, checkInDate: -1 });
+bookingSchema.index({ roomId: 1, status: 1 });
+bookingSchema.index({ guestId: 1, checkInDate: -1 });
 
 export const Booking: Model<IBooking> = mongoose.model<IBooking>('Booking', bookingSchema);
 

@@ -1,7 +1,10 @@
 import mongoose, { Document, Model, Schema, Types } from 'mongoose';
 
+export type ExtraServiceType = 'Water Bottle' | 'Tea';
+
 export interface IWaterBottleSupply extends Document {
   supplyId: string;
+  serviceType: ExtraServiceType;
   bookingId: Types.ObjectId;
   guestId: Types.ObjectId;
   roomId: Types.ObjectId;
@@ -22,10 +25,16 @@ const waterBottleSchema = new Schema<IWaterBottleSupply>(
       unique: true,
       trim: true,
     },
+    serviceType: {
+      type: String,
+      enum: ['Water Bottle', 'Tea'] as ExtraServiceType[],
+      default: 'Water Bottle' as ExtraServiceType,
+    },
     bookingId: {
       type: Schema.Types.ObjectId,
       ref: 'Booking',
       required: [true, 'Active stay ID is required'],
+      index: true,
     },
     guestId: {
       type: Schema.Types.ObjectId,
@@ -55,6 +64,7 @@ const waterBottleSchema = new Schema<IWaterBottleSupply>(
     suppliedAt: {
       type: Date,
       default: Date.now,
+      index: true,
     },
     remarks: {
       type: String,
@@ -71,10 +81,13 @@ const waterBottleSchema = new Schema<IWaterBottleSupply>(
   }
 );
 
+waterBottleSchema.index({ suppliedAt: -1, createdAt: -1 });
+
 waterBottleSchema.pre('validate', function (next) {
   if (!this.supplyId) {
     const rand = Math.floor(10000 + Math.random() * 90000);
-    this.supplyId = `WB-${rand}`;
+    const prefix = this.serviceType === 'Tea' ? 'TEA' : 'WB';
+    this.supplyId = `${prefix}-${rand}`;
   }
   this.totalAmount = Number(this.quantity || 0) * Number(this.unitPrice || 0);
   next();

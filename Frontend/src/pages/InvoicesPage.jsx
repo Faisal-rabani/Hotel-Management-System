@@ -111,7 +111,8 @@ function InvoicesPage() {
           <thead><tr><th>Description</th><th>Amount</th></tr></thead>
           <tbody>
             <tr><td>Room Charges</td><td>${formatINR(inv.roomCharges)}</td></tr>
-            <tr><td>Water Bottle Charges (${waterSupplies.length} supplies)</td><td>${formatINR(inv.waterBottleCharges)}</td></tr>
+            <tr><td>Water Bottle Charges</td><td>${formatINR(inv.waterBottleCharges)}</td></tr>
+            <tr><td>Tea Charges</td><td>${formatINR(inv.teaCharges || 0)}</td></tr>
           </tbody>
         </table>
 
@@ -184,7 +185,8 @@ function InvoicesPage() {
                   <th>Stay / Room</th>
                   <th>Guest</th>
                   <th>Room Charges</th>
-                  <th>Water Bottles</th>
+                  <th>Water</th>
+                  <th>Tea</th>
                   <th>Total Payable</th>
                   <th>Paid</th>
                   <th>Balance</th>
@@ -214,6 +216,7 @@ function InvoicesPage() {
                         </td>
                         <td>{formatINR(inv.roomCharges)}</td>
                         <td>{formatINR(inv.waterBottleCharges)}</td>
+                        <td>{formatINR(inv.teaCharges || 0)}</td>
                         <td className="fw-bold">{formatINR(inv.totalAmount)}</td>
                         <td className="text-success fw-semibold">{formatINR(inv.paidAmount)}</td>
                         <td className={inv.outstandingBalance > 0 ? 'text-danger fw-bold' : 'text-success fw-bold'}>
@@ -278,8 +281,12 @@ function InvoicesPage() {
                     <td className="text-end">{formatINR(detailModal.invoice.roomCharges)}</td>
                   </tr>
                   <tr>
-                    <td>Water Bottle Charges ({detailModal.waterSupplies.length} supplies)</td>
+                    <td>Water Bottle Charges</td>
                     <td className="text-end">{formatINR(detailModal.invoice.waterBottleCharges)}</td>
+                  </tr>
+                  <tr>
+                    <td>Tea Charges</td>
+                    <td className="text-end">{formatINR(detailModal.invoice.teaCharges || 0)}</td>
                   </tr>
                   <tr className="table-active fw-bold">
                     <td>Total Payable Amount</td>

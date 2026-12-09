@@ -11,6 +11,7 @@ export interface IInvoice extends Document {
   employeeId?: Types.ObjectId;
   roomCharges: number;
   waterBottleCharges: number;
+  teaCharges: number;
   totalAmount: number;
   paidAmount: number;
   outstandingBalance: number;
@@ -52,6 +53,11 @@ const invoiceSchema = new Schema<IInvoice>(
       min: 0,
     },
     waterBottleCharges: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    teaCharges: {
       type: Number,
       default: 0,
       min: 0,

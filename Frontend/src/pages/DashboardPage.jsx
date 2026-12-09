@@ -14,6 +14,7 @@ import {
   faMoneyBillWave,
   faClock,
   faBottleWater,
+  faMugHot,
 } from '@fortawesome/free-solid-svg-icons';
 
 const STATUS_BADGE = {
@@ -102,10 +103,18 @@ function DashboardPage() {
         </Col>
         <Col xs={12} sm={6} xl={3}>
           <StatCard
-            title={`Water Bottle Sales (${cards.waterBottlesSold || 0} bottles)`}
+            title={`Water Bottle Sales (${cards.waterBottlesSold || 0})`}
             value={formatINR(cards.waterBottleSales)}
             icon={faBottleWater}
             color="info"
+          />
+        </Col>
+        <Col xs={12} sm={6} xl={3}>
+          <StatCard
+            title={`Tea Sales (${cards.teaCupsSold || 0} cups)`}
+            value={formatINR(cards.teaSales || 0)}
+            icon={faMugHot}
+            color="warning"
           />
         </Col>
       </Row>
@@ -200,13 +209,14 @@ function DashboardPage() {
         <Col lg={6}>
           <Card className="border-0 shadow-sm h-100" style={{ background: colors.cardBg }}>
             <Card.Header className="bg-transparent border-bottom py-3">
-              <h5 className="mb-0 fw-semibold" style={{ color: colors.textPrimary }}>Recent Water Bottle Supplies</h5>
+              <h5 className="mb-0 fw-semibold" style={{ color: colors.textPrimary }}>Recent Water & Tea Orders</h5>
             </Card.Header>
             <Card.Body className="p-0">
               <Table responsive hover variant={isDark ? 'dark' : undefined} className="mb-0 align-middle">
                 <thead>
                   <tr>
-                    <th>Supply ID</th>
+                    <th>Order ID</th>
+                    <th>Service</th>
                     <th>Guest / Room</th>
                     <th>Qty</th>
                     <th>Total</th>
@@ -215,12 +225,13 @@ function DashboardPage() {
                 <tbody>
                   {recentWaterSupplies.length === 0 ? (
                     <tr>
-                      <td colSpan={4} className="text-center py-4 text-muted">No water bottle supplies yet.</td>
+                      <td colSpan={5} className="text-center py-4 text-muted">No water or tea orders yet.</td>
                     </tr>
                   ) : (
                     recentWaterSupplies.map((item) => (
                       <tr key={item._id}>
                         <td className="fw-semibold">{item.supplyId}</td>
+                        <td><Badge bg={item.serviceType === 'Tea' ? 'warning' : 'info'} text={item.serviceType === 'Tea' ? 'dark' : undefined}>{item.serviceType || 'Water Bottle'}</Badge></td>
                         <td>
                           <div>{item.guestId?.fullName || 'N/A'}</div>
                           <small className="text-muted">Room {item.roomId?.roomNumber || '-'}</small>

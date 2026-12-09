@@ -9,7 +9,8 @@ export const getAllRooms = async (req: Request, res: Response): Promise<void> =>
       .populate('categoryId', 'name basePrice')
       .populate('currentGuestId', 'guestId fullName phone')
       .populate('currentBookingId', 'bookingNumber checkInDate checkOutDate status totalPrice')
-      .sort({ roomNumber: 1 });
+      .sort({ roomNumber: 1 })
+      .lean();
 
     res.status(200).json({
       success: true,
@@ -52,7 +53,8 @@ export const getAvailableRooms = async (req: Request, res: Response): Promise<vo
   try {
     const rooms = await Room.find({ status: 'Available' as RoomStatus })
       .populate('categoryId', 'name basePrice')
-      .sort({ roomNumber: 1 });
+      .sort({ roomNumber: 1 })
+      .lean();
 
     res.status(200).json({
       success: true,
