@@ -18,6 +18,8 @@ export const connectDB = async (): Promise<typeof mongoose> => {
       .connect(uri, {
         maxPoolSize: 10,
         minPoolSize: 1,
+        family: 4,
+        connectTimeoutMS: 5000,
         serverSelectionTimeoutMS: 5000,
         socketTimeoutMS: 15000,
       })
