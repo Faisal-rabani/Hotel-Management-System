@@ -25,7 +25,7 @@ function AdminLayout() {
   }, []);
 
   return (
-    <div className={`d-flex min-vh-100 admin-layout ${isDark ? 'theme-dark' : 'theme-light'}`}>
+    <div className={`d-flex vh-100 overflow-hidden admin-layout ${isDark ? 'theme-dark' : 'theme-light'}`}>
       {/* Backdrop overlay for mobile & tablet */}
       {isSidebarOpen && (
         <div 
@@ -37,7 +37,7 @@ function AdminLayout() {
 
       <Sidebar isOpen={isSidebarOpen} isCollapsed={isCollapsed} onClose={() => setIsSidebarOpen(false)} />
       
-      <main className="flex-grow-1 dashboard-content d-flex flex-column" style={{ minWidth: 0 }}>
+      <main className="flex-grow-1 dashboard-content d-flex flex-column" style={{ minWidth: 0, height: '100vh', overflow: 'hidden' }}>
         <Topbar onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)} onToggleCollapse={() => setIsCollapsed(!isCollapsed)} />
         <div className="flex-grow-1 overflow-auto">
           <Container fluid className="py-4 px-3 px-md-4">

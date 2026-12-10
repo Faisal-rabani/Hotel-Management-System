@@ -13,6 +13,7 @@ export interface IBooking extends Document {
   status: BookingStatus;
   stayPackage: 'Daily' | 'Monthly';
   stayDuration: number;
+  completedDays: number;
   unitRate: number;
   roomCharges: number;
   waterBottleCharges: number;
@@ -100,6 +101,11 @@ const bookingSchema = new Schema<IBooking>(
       type: Number,
       default: 1,
       min: 1,
+    },
+    completedDays: {
+      type: Number,
+      default: 0,
+      min: 0,
     },
     unitRate: {
       type: Number,

@@ -25,11 +25,22 @@ function CheckOutPage() {
   const [selectedStay, setSelectedStay] = useState(null);
   const [actualCheckOutDate, setActualCheckOutDate] = useState(toDateTimeLocalValue(new Date()));
   const [roomCharges, setRoomCharges] = useState(0);
+  const [completedDays, setCompletedDays] = useState(1);
   const [finalPayAmount, setFinalPayAmount] = useState('');
   const [finalPayMethod, setFinalPayMethod] = useState('Cash');
   const [finalPayRef, setFinalPayRef] = useState('');
   const [finalPayRemarks, setFinalPayRemarks] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  // Update Stay Days / Completed Days Modal state
+  const [editStay, setEditStay] = useState(null);
+  const [editPackage, setEditPackage] = useState('Daily');
+  const [editDuration, setEditDuration] = useState(1);
+  const [editCompletedDays, setEditCompletedDays] = useState(0);
+  const [editUnitRate, setEditUnitRate] = useState(0);
+  const [editRoomCharges, setEditRoomCharges] = useState(0);
+  const [editCheckOutDate, setEditCheckOutDate] = useState('');
+  const [updatingStay, setUpdatingStay] = useState(false);
 
   const loadStays = async () => {
     try {
@@ -47,6 +58,86 @@ function CheckOutPage() {
     loadStays();
   }, []);
 
+  const openUpdateStayModal = (stay) => {
+    const pkg = stay.stayPackage === 'Monthly' ? 'Monthly' : 'Daily';
+    const dur = Math.max(1, Number(stay.stayDuration || 1));
+    const rate =
+      Number(stay.unitRate || 0) ||
+      (stay.roomCharges > 0 ? Math.round(Number(stay.roomCharges) / dur) : Number(stay.roomId?.roomCharges || 0));
+
+    setEditStay(stay);
+    setEditPackage(pkg);
+    setEditDuration(dur);
+    setEditCompletedDays(Number(stay.completedDays || 0));
+    setEditUnitRate(rate);
+    setEditRoomCharges(Number(stay.roomCharges || rate * dur));
+    setEditCheckOutDate(toDateTimeLocalValue(stay.checkOutDate));
+  };
+
+  const recalcStayFromDuration = (pkg, dur, rate) => {
+    const safeDur = Math.max(1, Number(dur || 1));
+    const safeRate = Math.max(0, Number(rate || 0));
+    setEditRoomCharges(safeRate * safeDur);
+    if (editStay?.checkInDate) {
+      const nextOut = new Date(editStay.checkInDate);
+      if (pkg === 'Monthly') nextOut.setMonth(nextOut.getMonth() + safeDur);
+      else nextOut.setDate(nextOut.getDate() + safeDur);
+      setEditCheckOutDate(toDateTimeLocalValue(nextOut));
+    }
+  };
+
+  const handleSaveStayUpdate = async (e) => {
+    e.preventDefault();
+    if (!editStay) return;
+    setUpdatingStay(true);
+    setFeedback(null);
+    try {
+      await dashboardApi.updateBooking(editStay._id, {
+        stayPackage: editPackage,
+        stayDuration: Number(editDuration),
+        completedDays: Number(editCompletedDays),
+        unitRate: Number(editUnitRate),
+        roomCharges: Number(editRoomCharges),
+        checkOutDate: editCheckOutDate,
+      });
+      setFeedback({
+        type: 'success',
+        message: `Stay #${editStay.bookingNumber} updated (${editCompletedDays}/${editDuration} ${editPackage === 'Monthly' ? 'mo' : 'days'} completed).`,
+      });
+      setEditStay(null);
+      await loadStays();
+    } catch (err) {
+      setFeedback({ type: 'danger', message: getApiErrorMessage(err) });
+    } finally {
+      setUpdatingStay(false);
+    }
+  };
+
+  const handleQuickCompleteOneDay = async (stay) => {
+    const nextCompleted = Number(stay.completedDays || 0) + 1;
+    const totalDur = Math.max(1, Number(stay.stayDuration || 1));
+    const nextTotalDur = nextCompleted > totalDur ? nextCompleted : totalDur;
+    const rate =
+      Number(stay.unitRate || 0) ||
+      (stay.roomCharges > 0 ? Math.round(Number(stay.roomCharges) / totalDur) : Number(stay.roomId?.roomCharges || 0));
+
+    try {
+      await dashboardApi.updateBooking(stay._id, {
+        completedDays: nextCompleted,
+        stayDuration: nextTotalDur,
+        unitRate: rate,
+        roomCharges: nextTotalDur > totalDur ? rate * nextTotalDur : stay.roomCharges,
+      });
+      setFeedback({
+        type: 'success',
+        message: `Stay #${stay.bookingNumber}: ${nextCompleted} of ${nextTotalDur} day(s) marked completed.`,
+      });
+      await loadStays();
+    } catch (err) {
+      setFeedback({ type: 'danger', message: getApiErrorMessage(err) });
+    }
+  };
+
   const openCheckOutModal = (stay) => {
     const waterTotal = Number(stay.waterBottleCharges || 0);
     const teaTotal = Number(stay.teaCharges || 0);
@@ -57,6 +148,7 @@ function CheckOutPage() {
     setSelectedStay(stay);
     setActualCheckOutDate(toDateTimeLocalValue(new Date()));
     setRoomCharges(roomTotal);
+    setCompletedDays(Number(stay.completedDays || stay.stayDuration || 1));
     setFinalPayAmount(outstanding > 0 ? String(outstanding) : '');
     setFinalPayMethod('Cash');
     setFinalPayRef('');
@@ -73,6 +165,7 @@ function CheckOutPage() {
       const payload = {
         actualCheckOutDate,
         roomCharges: Number(roomCharges || 0),
+        completedDays: Number(completedDays || selectedStay.stayDuration || 1),
       };
 
       if (Number(finalPayAmount) > 0) {
@@ -108,8 +201,8 @@ function CheckOutPage() {
   return (
     <div>
       <div className="mb-4">
-        <h2 className="h4 fw-bold mb-1" style={{ color: colors.textPrimary }}>Guest Check-out</h2>
-        <p className="text-muted mb-0">Review active stays, calculate final bills (room + water bottles), settle balances, and free rooms.</p>
+        <h2 className="h4 fw-bold mb-1" style={{ color: colors.textPrimary }}>Guest Check-out & Active Stay Updates</h2>
+        <p className="text-muted mb-0">Update stay days, mark completed days, calculate final bills (room + water + tea), and complete check-out.</p>
       </div>
 
       {feedback && (
@@ -129,7 +222,7 @@ function CheckOutPage() {
                   <th>Stay ID</th>
                   <th>Room</th>
                   <th>Guest</th>
-                  <th>Check-in</th>
+                  <th>Stay Progress</th>
                   <th>Room Charges</th>
                   <th>Water</th>
                   <th>Tea</th>
@@ -142,7 +235,7 @@ function CheckOutPage() {
               <tbody>
                 {activeStays.length === 0 ? (
                   <tr>
-                    <td colSpan={10} className="text-center py-4 text-muted">
+                    <td colSpan={11} className="text-center py-4 text-muted">
                       No active checked-in stays pending check-out.
                     </td>
                   </tr>
@@ -151,6 +244,10 @@ function CheckOutPage() {
                     const paid = Number(stay.invoice?.paidAmount || 0);
                     const total = Number(stay.totalPrice || 0);
                     const balance = Math.max(0, total - paid);
+                    const unitLabel = stay.stayPackage === 'Monthly' ? 'mo' : 'day(s)';
+                    const done = Number(stay.completedDays || 0);
+                    const planned = Number(stay.stayDuration || 1);
+
                     return (
                       <tr key={stay._id}>
                         <td className="fw-semibold">#{stay.bookingNumber}</td>
@@ -159,7 +256,14 @@ function CheckOutPage() {
                           <div className="fw-semibold">{stay.guestId?.fullName}</div>
                           <small className="text-muted">{stay.guestId?.guestId} • {stay.guestId?.phone}</small>
                         </td>
-                        <td>{formatDisplayDateTime(stay.checkInDate)}</td>
+                        <td>
+                          <div>
+                            <Badge bg={done >= planned ? 'success' : 'info'}>
+                              {done} / {planned} {unitLabel}
+                            </Badge>
+                          </div>
+                          <small className="text-muted">In: {formatDisplayDateTime(stay.checkInDate)}</small>
+                        </td>
                         <td>{formatINR(stay.roomCharges)}</td>
                         <td>{formatINR(stay.waterBottleCharges)}</td>
                         <td>{formatINR(stay.teaCharges || 0)}</td>
@@ -169,9 +273,26 @@ function CheckOutPage() {
                           {formatINR(balance)}
                         </td>
                         <td className="text-end">
-                          <Button size="sm" variant="primary" onClick={() => openCheckOutModal(stay)}>
-                            Process Check-out
-                          </Button>
+                          <div className="d-inline-flex gap-2 flex-wrap justify-content-end">
+                            <Button
+                              size="sm"
+                              variant="outline-info"
+                              onClick={() => handleQuickCompleteOneDay(stay)}
+                              title="Mark +1 Day Completed"
+                            >
+                              +1 Day Done
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline-secondary"
+                              onClick={() => openUpdateStayModal(stay)}
+                            >
+                              Update Stay
+                            </Button>
+                            <Button size="sm" variant="primary" onClick={() => openCheckOutModal(stay)}>
+                              Check-out
+                            </Button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -183,6 +304,103 @@ function CheckOutPage() {
         </Card.Body>
       </Card>
 
+      {/* Update Stay Days / Completed Days Modal */}
+      <Modal show={Boolean(editStay)} onHide={() => setEditStay(null)} centered>
+        <Form onSubmit={handleSaveStayUpdate}>
+          <Modal.Header closeButton>
+            <Modal.Title>
+              Update Stay #{editStay?.bookingNumber} — Room {editStay?.roomId?.roomNumber}
+            </Modal.Title>
+          </Modal.Header>
+          <Modal.Body>
+            {editStay && (
+              <Row className="g-3">
+                <Col md={6}>
+                  <Form.Label>Stay Package</Form.Label>
+                  <Form.Select
+                    value={editPackage}
+                    onChange={(e) => {
+                      const pkg = e.target.value;
+                      setEditPackage(pkg);
+                      const newRate =
+                        pkg === 'Monthly'
+                          ? Number(editStay.roomId?.monthlyRate || Number(editStay.roomId?.roomCharges || 0) * 30)
+                          : Number(editStay.roomId?.roomCharges || editUnitRate || 0);
+                      setEditUnitRate(newRate);
+                      recalcStayFromDuration(pkg, editDuration, newRate);
+                    }}
+                  >
+                    <option value="Daily">Daily (Per Day / Night)</option>
+                    <option value="Monthly">Monthly Package</option>
+                  </Form.Select>
+                </Col>
+                <Col md={6}>
+                  <Form.Label>{editPackage === 'Monthly' ? 'Total Months *' : 'Total Stay Days *'}</Form.Label>
+                  <Form.Control
+                    type="number"
+                    min={1}
+                    required
+                    value={editDuration}
+                    onChange={(e) => {
+                      const d = Math.max(1, Number(e.target.value || 1));
+                      setEditDuration(d);
+                      recalcStayFromDuration(editPackage, d, editUnitRate);
+                    }}
+                  />
+                </Col>
+                <Col md={6}>
+                  <Form.Label>Completed Days / Units</Form.Label>
+                  <Form.Control
+                    type="number"
+                    min={0}
+                    value={editCompletedDays}
+                    onChange={(e) => setEditCompletedDays(Number(e.target.value || 0))}
+                  />
+                </Col>
+                <Col md={6}>
+                  <Form.Label>Rate per {editPackage === 'Monthly' ? 'Month' : 'Day'} (₹)</Form.Label>
+                  <Form.Control
+                    type="number"
+                    min={0}
+                    value={editUnitRate}
+                    onChange={(e) => {
+                      const r = Math.max(0, Number(e.target.value || 0));
+                      setEditUnitRate(r);
+                      recalcStayFromDuration(editPackage, editDuration, r);
+                    }}
+                  />
+                </Col>
+                <Col md={6}>
+                  <Form.Label>Expected Check-out Date & Time</Form.Label>
+                  <Form.Control
+                    type="datetime-local"
+                    value={editCheckOutDate}
+                    onChange={(e) => setEditCheckOutDate(e.target.value)}
+                  />
+                </Col>
+                <Col md={6}>
+                  <Form.Label>Total Room Charges (₹) *</Form.Label>
+                  <Form.Control
+                    type="number"
+                    min={0}
+                    required
+                    value={editRoomCharges}
+                    onChange={(e) => setEditRoomCharges(e.target.value)}
+                  />
+                </Col>
+              </Row>
+            )}
+          </Modal.Body>
+          <Modal.Footer>
+            <Button variant="secondary" onClick={() => setEditStay(null)}>Cancel</Button>
+            <Button type="submit" variant="primary" disabled={updatingStay}>
+              {updatingStay ? 'Saving...' : 'Save Stay Update'}
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
+
+      {/* Check-out Settlement Modal */}
       <Modal show={Boolean(selectedStay)} onHide={() => setSelectedStay(null)} size="lg" centered>
         <Form onSubmit={handleConfirmCheckOut}>
           <Modal.Header closeButton>
@@ -195,14 +413,32 @@ function CheckOutPage() {
               <Row className="g-3">
                 <Col md={6}>
                   <div className="p-3 border rounded h-100">
-                    <h6 className="fw-bold mb-2">Guest & Stay Info</h6>
+                    <h6 className="fw-bold mb-2">Guest & Stay Progress</h6>
                     <div><strong>Guest:</strong> {selectedStay.guestId?.fullName} ({selectedStay.guestId?.guestId})</div>
                     <div><strong>Phone:</strong> {selectedStay.guestId?.phone}</div>
                     <div><strong>Check-in:</strong> {formatDisplayDateTime(selectedStay.checkInDate)}</div>
+                    <div>
+                      <strong>Stay Progress:</strong>{' '}
+                      <Badge bg="info">
+                        {completedDays} / {selectedStay.stayDuration || 1}{' '}
+                        {selectedStay.stayPackage === 'Monthly' ? 'mo' : 'day(s)'} completed
+                      </Badge>
+                    </div>
                     <div className="mt-2">
-                      <Form.Label className="fw-semibold">Actual Check-out Date & Time *</Form.Label>
+                      <Form.Label className="small fw-semibold mb-1">Completed Days</Form.Label>
+                      <Form.Control
+                        type="number"
+                        min={0}
+                        size="sm"
+                        value={completedDays}
+                        onChange={(e) => setCompletedDays(e.target.value)}
+                      />
+                    </div>
+                    <div className="mt-2">
+                      <Form.Label className="small fw-semibold mb-1">Actual Check-out Date & Time *</Form.Label>
                       <Form.Control
                         type="datetime-local"
+                        size="sm"
                         required
                         value={actualCheckOutDate}
                         onChange={(e) => setActualCheckOutDate(e.target.value)}

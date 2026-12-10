@@ -51,6 +51,7 @@ function RoomsPage() {
   const [saving, setSaving] = useState(false);
 
   const [historyModal, setHistoryModal] = useState({ show: false, room: null, history: [], loading: false });
+  const [deleteModal, setDeleteModal] = useState({ show: false, room: null, deleting: false });
 
   const loadData = async () => {
     try {
@@ -146,14 +147,25 @@ function RoomsPage() {
     }
   };
 
-  const handleDelete = async (room) => {
-    if (!window.confirm(`Delete Room ${room.roomNumber}?`)) return;
+  const openDeleteModal = (room) => {
+    setDeleteModal({ show: true, room, deleting: false });
+  };
+
+  const confirmDelete = async () => {
+    const room = deleteModal.room;
+    if (!room) return;
+    setDeleteModal((prev) => ({ ...prev, deleting: true }));
     try {
       await dashboardApi.deleteRoom(room._id);
-      setFeedback({ type: 'success', message: `Room ${room.roomNumber} deleted.` });
+      setFeedback({
+        type: 'success',
+        message: `Room ${room.roomNumber} and all associated stays, water/tea orders, payments, and invoices deleted.`,
+      });
+      setDeleteModal({ show: false, room: null, deleting: false });
       await loadData();
     } catch (err) {
       setFeedback({ type: 'danger', message: getApiErrorMessage(err) });
+      setDeleteModal((prev) => ({ ...prev, deleting: false }));
     }
   };
 
@@ -268,8 +280,7 @@ function RoomsPage() {
                           <Button
                             size="sm"
                             variant="outline-danger"
-                            onClick={() => handleDelete(room)}
-                            disabled={room.status === 'Occupied'}
+                            onClick={() => openDeleteModal(room)}
                             title="Delete Room"
                           >
                             <FontAwesomeIcon icon={faTrash} />
@@ -438,6 +449,36 @@ function RoomsPage() {
             </Table>
           )}
         </Modal.Body>
+      </Modal>
+      {/* Delete Room Confirmation Modal */}
+      <Modal
+        show={deleteModal.show}
+        onHide={() => !deleteModal.deleting && setDeleteModal({ show: false, room: null, deleting: false })}
+        centered
+      >
+        <Modal.Header closeButton>
+          <Modal.Title>Delete Room {deleteModal.room?.roomNumber}</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <p className="mb-1">
+            Are you sure you want to delete <strong>Room {deleteModal.room?.roomNumber}</strong>?
+          </p>
+          <small className="text-muted">
+            This will permanently delete this room and all associated stays, water bottle &amp; tea orders, payments, and invoices.
+          </small>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button
+            variant="secondary"
+            disabled={deleteModal.deleting}
+            onClick={() => setDeleteModal({ show: false, room: null, deleting: false })}
+          >
+            Cancel
+          </Button>
+          <Button variant="danger" disabled={deleteModal.deleting} onClick={confirmDelete}>
+            {deleteModal.deleting ? 'Deleting...' : 'Delete Room'}
+          </Button>
+        </Modal.Footer>
       </Modal>
     </div>
   );

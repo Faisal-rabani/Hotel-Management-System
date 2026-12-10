@@ -170,6 +170,11 @@ export const dashboardApi = {
     return response?.data?.data || null;
   },
 
+  async updateBooking(id, payload) {
+    const response = await api.put(`/dashboard/bookings/${id}`, payload);
+    return response?.data?.data || null;
+  },
+
   async cancelBooking(id, cancelReason) {
     const response = await api.put(`/dashboard/bookings/${id}/cancel`, { cancelReason });
     return readObject(response, 'booking');

@@ -2,6 +2,10 @@ import { Request, Response } from 'express';
 import { Room, IRoom, RoomStatus } from '../../../DB/Models/room.model.js';
 import { RoomCategory } from '../../../DB/Models/roomCategory.model.js';
 import { Booking } from '../../../DB/Models/booking.model.js';
+import { Guest } from '../../../DB/Models/guest.model.js';
+import { Invoice } from '../../../DB/Models/invoice.model.js';
+import { Payment } from '../../../DB/Models/payment.model.js';
+import { WaterBottleSupply } from '../../../DB/Models/waterBottle.model.js';
 
 export const getAllRooms = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -208,24 +212,36 @@ export const updateRoom = async (req: Request<{ id: string }>, res: Response): P
 
 export const deleteRoom = async (req: Request<{ id: string }>, res: Response): Promise<void> => {
   try {
-    const activeStay = await Booking.findOne({ roomId: req.params.id, status: 'CheckedIn' });
-    if (activeStay) {
-      res.status(400).json({
-        success: false,
-        message: 'Cannot delete a room with an active checked-in guest',
-      });
-      return;
-    }
-
-    const room = await Room.findByIdAndDelete(req.params.id);
+    const room = await Room.findById(req.params.id);
     if (!room) {
       res.status(404).json({ success: false, message: 'Room not found' });
       return;
     }
 
+    const stays = await Booking.find({ roomId: room._id }).select('_id').lean();
+    const stayIds = stays.map((s) => s._id);
+
+    await Promise.all([
+      WaterBottleSupply.deleteMany({
+        $or: [{ roomId: room._id }, ...(stayIds.length ? [{ bookingId: { $in: stayIds } }] : [])],
+      }),
+      Payment.deleteMany({
+        $or: [{ roomId: room._id }, ...(stayIds.length ? [{ bookingId: { $in: stayIds } }] : [])],
+      }),
+      Invoice.deleteMany({
+        $or: [{ roomId: room._id }, ...(stayIds.length ? [{ bookingId: { $in: stayIds } }] : [])],
+      }),
+      Booking.deleteMany({ roomId: room._id }),
+      Guest.updateMany(
+        { assignedRoomId: room._id },
+        { $set: { assignedRoomId: null, assignedRoomNumber: '' } }
+      ),
+      Room.findByIdAndDelete(room._id),
+    ]);
+
     res.status(200).json({
       success: true,
-      message: 'Room deleted successfully',
+      message: `Room ${room.roomNumber} and all associated stays, water/tea orders, payments, and invoices deleted successfully`,
     });
   } catch (error) {
     res.status(500).json({

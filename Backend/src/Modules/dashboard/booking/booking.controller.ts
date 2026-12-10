@@ -369,7 +369,7 @@ export const completeCheckOut = async (req: Request<{ id: string }>, res: Respon
       return;
     }
 
-    const { actualCheckOutDate, roomCharges, finalPayment } = req.body;
+    const { actualCheckOutDate, roomCharges, completedDays, finalPayment } = req.body;
     const employeeId = res.locals.user?._id;
     const checkOutTime = actualCheckOutDate
       ? parseDateTime(actualCheckOutDate, 'actual check-out date/time')
@@ -385,6 +385,11 @@ export const completeCheckOut = async (req: Request<{ id: string }>, res: Respon
 
     if (roomCharges !== undefined) {
       stay.roomCharges = Math.max(0, Number(roomCharges));
+    }
+    if (completedDays !== undefined) {
+      stay.completedDays = Math.max(0, Number(completedDays));
+    } else if (!stay.completedDays) {
+      stay.completedDays = stay.stayDuration || 1;
     }
 
     if (finalPayment && Number(finalPayment.amount) > 0) {
@@ -457,16 +462,63 @@ export const completeCheckOut = async (req: Request<{ id: string }>, res: Respon
 
 export const updateBooking = async (req: Request<{ id: string }>, res: Response): Promise<void> => {
   try {
-    const stay = await Booking.findById(req.params.id);
+    const stay = await Booking.findById(req.params.id).populate('roomId', 'roomCharges monthlyRate');
     if (!stay) {
       res.status(404).json({ success: false, message: 'Stay not found' });
       return;
     }
 
-    const { checkInDate, checkOutDate, roomCharges, specialRequests, numberOfGuests } = req.body;
+    const {
+      checkInDate,
+      checkOutDate,
+      stayPackage,
+      stayDuration,
+      completedDays,
+      unitRate,
+      roomCharges,
+      specialRequests,
+      numberOfGuests,
+    } = req.body;
+
     if (checkInDate) stay.checkInDate = parseDateTime(checkInDate, 'check-in date');
-    if (checkOutDate) stay.checkOutDate = parseDateTime(checkOutDate, 'check-out date');
-    if (roomCharges !== undefined) stay.roomCharges = Math.max(0, Number(roomCharges));
+    if (stayPackage !== undefined) {
+      stay.stayPackage = stayPackage === 'Monthly' ? 'Monthly' : 'Daily';
+    }
+    if (stayDuration !== undefined) {
+      stay.stayDuration = Math.max(1, Number(stayDuration));
+    }
+    if (completedDays !== undefined) {
+      stay.completedDays = Math.max(0, Number(completedDays));
+    }
+
+    const roomDoc = stay.roomId as any;
+    if (unitRate !== undefined) {
+      stay.unitRate = Math.max(0, Number(unitRate));
+    } else if (!stay.unitRate && roomDoc) {
+      stay.unitRate =
+        stay.stayPackage === 'Monthly'
+          ? Number(roomDoc.monthlyRate || Number(roomDoc.roomCharges || 0) * 30)
+          : Number(roomDoc.roomCharges || 0);
+    }
+
+    if (checkOutDate) {
+      stay.checkOutDate = parseDateTime(checkOutDate, 'check-out date');
+    } else if (stayDuration !== undefined || stayPackage !== undefined) {
+      const nextOut = new Date(stay.checkInDate);
+      if (stay.stayPackage === 'Monthly') {
+        nextOut.setMonth(nextOut.getMonth() + stay.stayDuration);
+      } else {
+        nextOut.setDate(nextOut.getDate() + stay.stayDuration);
+      }
+      stay.checkOutDate = nextOut;
+    }
+
+    if (roomCharges !== undefined) {
+      stay.roomCharges = Math.max(0, Number(roomCharges));
+    } else if ((stayDuration !== undefined || stayPackage !== undefined || unitRate !== undefined) && stay.unitRate > 0) {
+      stay.roomCharges = stay.unitRate * stay.stayDuration;
+    }
+
     if (specialRequests !== undefined) stay.specialRequests = String(specialRequests).trim();
     if (numberOfGuests !== undefined) stay.numberOfGuests = Math.max(1, Number(numberOfGuests));
 
