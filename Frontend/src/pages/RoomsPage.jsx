@@ -464,7 +464,7 @@ function RoomsPage() {
             Are you sure you want to delete <strong>Room {deleteModal.room?.roomNumber}</strong>?
           </p>
           <small className="text-muted">
-            This will permanently delete this room and all associated stays, water bottle &amp; tea orders, payments, and invoices.
+            This will delete the room and its stays, water bottle &amp; tea orders, and payments. Invoices will be preserved for billing history.
           </small>
         </Modal.Body>
         <Modal.Footer>

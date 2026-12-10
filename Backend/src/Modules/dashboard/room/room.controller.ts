@@ -218,17 +218,34 @@ export const deleteRoom = async (req: Request<{ id: string }>, res: Response): P
       return;
     }
 
-    const stays = await Booking.find({ roomId: room._id }).select('_id').lean();
+    const stays = await Booking.find({ roomId: room._id }).select('_id bookingNumber guestId').populate('guestId', 'fullName phone').lean();
     const stayIds = stays.map((s) => s._id);
+
+    // Preserve invoices with snapshot details before deleting the room and its stays
+    if (stayIds.length > 0) {
+      await Promise.all(
+        stays.map((s) => {
+          const g = s.guestId as any;
+          return Invoice.updateMany(
+            { bookingId: s._id },
+            {
+              $set: {
+                roomNumberSnapshot: room.roomNumber,
+                stayNumberSnapshot: s.bookingNumber || '',
+                ...(g?.fullName ? { guestNameSnapshot: g.fullName } : {}),
+                ...(g?.phone ? { guestPhoneSnapshot: g.phone } : {}),
+              },
+            }
+          );
+        })
+      );
+    }
 
     await Promise.all([
       WaterBottleSupply.deleteMany({
         $or: [{ roomId: room._id }, ...(stayIds.length ? [{ bookingId: { $in: stayIds } }] : [])],
       }),
       Payment.deleteMany({
-        $or: [{ roomId: room._id }, ...(stayIds.length ? [{ bookingId: { $in: stayIds } }] : [])],
-      }),
-      Invoice.deleteMany({
         $or: [{ roomId: room._id }, ...(stayIds.length ? [{ bookingId: { $in: stayIds } }] : [])],
       }),
       Booking.deleteMany({ roomId: room._id }),
@@ -241,7 +258,7 @@ export const deleteRoom = async (req: Request<{ id: string }>, res: Response): P
 
     res.status(200).json({
       success: true,
-      message: `Room ${room.roomNumber} and all associated stays, water/tea orders, payments, and invoices deleted successfully`,
+      message: `Room ${room.roomNumber} and associated stays, water/tea orders, and payments deleted (invoices preserved)`,
     });
   } catch (error) {
     res.status(500).json({

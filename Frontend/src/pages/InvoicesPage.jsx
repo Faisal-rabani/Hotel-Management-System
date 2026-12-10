@@ -203,16 +203,20 @@ function InvoicesPage() {
                   invoices.map((inv) => {
                     const guest = inv.guestId || inv.bookingId?.guestId;
                     const room = inv.roomId || inv.bookingId?.roomId;
+                    const stayNum = inv.bookingId?.bookingNumber || inv.stayNumberSnapshot || '-';
+                    const roomNum = room?.roomNumber || inv.roomNumberSnapshot || '-';
+                    const guestName = guest?.fullName || inv.guestNameSnapshot || 'N/A';
+                    const guestMeta = guest?.guestId || guest?.phone || inv.guestPhoneSnapshot || '';
                     return (
                       <tr key={inv._id}>
                         <td className="fw-semibold">{inv.invoiceNumber || 'INV'}</td>
                         <td>
-                          <div>Stay #{inv.bookingId?.bookingNumber || '-'}</div>
-                          <small className="text-muted">Room {room?.roomNumber || '-'}</small>
+                          <div>Stay #{stayNum}</div>
+                          <small className="text-muted">Room {roomNum}</small>
                         </td>
                         <td>
-                          <div>{guest?.fullName || 'N/A'}</div>
-                          <small className="text-muted">{guest?.guestId}</small>
+                          <div>{guestName}</div>
+                          <small className="text-muted">{guestMeta}</small>
                         </td>
                         <td>{formatINR(inv.roomCharges)}</td>
                         <td>{formatINR(inv.waterBottleCharges)}</td>
@@ -257,12 +261,12 @@ function InvoicesPage() {
             <div>
               <Row className="mb-3">
                 <Col md={6}>
-                  <div><strong>Guest:</strong> {(detailModal.invoice.guestId || detailModal.invoice.bookingId?.guestId)?.fullName}</div>
-                  <div><strong>Phone:</strong> {(detailModal.invoice.guestId || detailModal.invoice.bookingId?.guestId)?.phone}</div>
-                  <div><strong>Room:</strong> Room {(detailModal.invoice.roomId || detailModal.invoice.bookingId?.roomId)?.roomNumber}</div>
+                  <div><strong>Guest:</strong> {(detailModal.invoice.guestId || detailModal.invoice.bookingId?.guestId)?.fullName || detailModal.invoice.guestNameSnapshot || 'N/A'}</div>
+                  <div><strong>Phone:</strong> {(detailModal.invoice.guestId || detailModal.invoice.bookingId?.guestId)?.phone || detailModal.invoice.guestPhoneSnapshot || '—'}</div>
+                  <div><strong>Room:</strong> Room {(detailModal.invoice.roomId || detailModal.invoice.bookingId?.roomId)?.roomNumber || detailModal.invoice.roomNumberSnapshot || '-'}</div>
                 </Col>
                 <Col md={6} className="text-md-end">
-                  <div><strong>Stay ID:</strong> #{detailModal.invoice.bookingId?.bookingNumber}</div>
+                  <div><strong>Stay ID:</strong> #{detailModal.invoice.bookingId?.bookingNumber || detailModal.invoice.stayNumberSnapshot || '-'}</div>
                   <div><strong>Issued:</strong> {formatDisplayDateTime(detailModal.invoice.issuedAt)}</div>
                   <div><Badge bg={STATUS_COLORS[detailModal.invoice.status] || 'secondary'}>{detailModal.invoice.status}</Badge></div>
                 </Col>

@@ -18,6 +18,10 @@ export interface IInvoice extends Document {
   status: InvoiceStatus;
   method: PaymentMethod;
   issuedAt: Date;
+  stayNumberSnapshot?: string;
+  roomNumberSnapshot?: string;
+  guestNameSnapshot?: string;
+  guestPhoneSnapshot?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -90,6 +94,22 @@ const invoiceSchema = new Schema<IInvoice>(
     issuedAt: {
       type: Date,
       default: Date.now,
+    },
+    stayNumberSnapshot: {
+      type: String,
+      default: '',
+    },
+    roomNumberSnapshot: {
+      type: String,
+      default: '',
+    },
+    guestNameSnapshot: {
+      type: String,
+      default: '',
+    },
+    guestPhoneSnapshot: {
+      type: String,
+      default: '',
     },
   },
   {

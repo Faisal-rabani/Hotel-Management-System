@@ -1,7 +1,9 @@
 import { Types } from 'mongoose';
 import { Booking, IBooking } from '../DB/Models/booking.model.js';
+import { Guest } from '../DB/Models/guest.model.js';
 import { Invoice, IInvoice, PaymentMethod } from '../DB/Models/invoice.model.js';
 import { Payment } from '../DB/Models/payment.model.js';
+import { Room } from '../DB/Models/room.model.js';
 import { WaterBottleSupply } from '../DB/Models/waterBottle.model.js';
 
 export interface StayBillingSummary {
@@ -34,7 +36,7 @@ export const syncStayAndInvoiceBilling = async (
     booking.roomCharges = Math.max(0, Number(options.roomCharges));
   }
 
-  const [suppliesAgg, paymentAgg, existingInvoice, latestPayment] = await Promise.all([
+  const [suppliesAgg, paymentAgg, existingInvoice, latestPayment, roomDoc, guestDoc] = await Promise.all([
     WaterBottleSupply.aggregate([
       { $match: { bookingId: booking._id } },
       { $group: { _id: { $ifNull: ['$serviceType', 'Water Bottle'] }, total: { $sum: '$totalAmount' } } },
@@ -45,6 +47,8 @@ export const syncStayAndInvoiceBilling = async (
     ]),
     Invoice.findOne({ bookingId: booking._id }),
     Payment.findOne({ bookingId: booking._id }).sort({ paymentDate: -1, createdAt: -1 }).lean(),
+    Room.findById(booking.roomId).select('roomNumber').lean(),
+    Guest.findById(booking.guestId).select('fullName phone').lean(),
   ]);
 
   let waterBottleCharges = 0;
@@ -87,6 +91,10 @@ export const syncStayAndInvoiceBilling = async (
       paidAmount,
       outstandingBalance,
       method: latestPayment?.method || options?.defaultMethod || 'Cash',
+      stayNumberSnapshot: booking.bookingNumber || '',
+      roomNumberSnapshot: roomDoc?.roomNumber || '',
+      guestNameSnapshot: guestDoc?.fullName || '',
+      guestPhoneSnapshot: guestDoc?.phone || '',
     });
   } else {
     invoice.guestId = booking.guestId;
@@ -97,6 +105,10 @@ export const syncStayAndInvoiceBilling = async (
     invoice.totalAmount = totalAmount;
     invoice.paidAmount = paidAmount;
     invoice.outstandingBalance = outstandingBalance;
+    if (booking.bookingNumber) invoice.stayNumberSnapshot = booking.bookingNumber;
+    if (roomDoc?.roomNumber) invoice.roomNumberSnapshot = roomDoc.roomNumber;
+    if (guestDoc?.fullName) invoice.guestNameSnapshot = guestDoc.fullName;
+    if (guestDoc?.phone) invoice.guestPhoneSnapshot = guestDoc.phone;
     if (latestPayment?.method) {
       invoice.method = latestPayment.method;
     }
